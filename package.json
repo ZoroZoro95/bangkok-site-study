@@ -1,0 +1,29 @@
+{
+  "name": "bangkok-site-study",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@watergis/maplibre-gl-terradraw": "^1.0.1",
+    "jsts": "^2.12.1",
+    "maplibre-gl": "^5.7.0",
+    "proj4": "^2.19.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "terra-draw": "1.40.0"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "@types/react": "^19.1.11",
+    "@types/react-dom": "^19.1.7",
+    "typescript": "^5.9.2",
+    "vite": "^7.1.2",
+    "vitest": "^3.2.4"
+  }
+}
