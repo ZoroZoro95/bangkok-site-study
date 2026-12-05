@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '@watergis/maplibre-gl-terradraw/dist/maplibre-gl-terradraw.css';
 import './style.css';
+import Guide from './Guide';
 import StudyMap from './StudyMap';
 import { checkRoadOverlap, type RoadChoice, type RoadOption } from './roadOverlap';
 import { type Point } from './geometry';
@@ -72,7 +73,10 @@ function App() {
         <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 28 28" fill="none"><path d="M4 10 14 5l10 5-10 5-10-5Zm0 4 10 5 10-5M4 18l10 5 10-5" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /></svg></span>
         <div><h1>Bangkok Site Study</h1><p>Si Lom, Bang Rak</p></div>
       </div>
-      <a className="zone" href={sources.map} target="_blank" rel="noreferrer">{zoning.code} · Commercial zoning map</a>
+      <div className="top-actions">
+        <Guide />
+        <a className="zone" href={sources.map} target="_blank" rel="noreferrer">{zoning.code} · Commercial zoning map</a>
+      </div>
     </header>
     <main className="workspace">
       <aside className="inputs" aria-label="Study inputs">

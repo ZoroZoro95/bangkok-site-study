@@ -6,6 +6,8 @@ A 3D feasibility tool for a study area in Si Lom, Bang Rak, under Bangkok's พ.
 
 ## Try the live demo
 
+Open **Guide** in the header for a short, captioned walkthrough of the main controls.
+
 1. Use the **Polygon** tool to draw a test plot beside Decho Road. Click the first corner again to close it. Leave the street surface outside the outline.
 2. Select the **Plot edge that faces the road**. The edge turns orange. Under **Road along this edge**, choose the mapped road or use a manual width. Try **12 m** as a scenario width and select **Low-rise apartments**. Use a surveyed right-of-way width for a real site study.
 3. Compare **Envelope**, **Street Slab**, and **Stepped Block**. Open **Applicable rules** and each design's **Concept checks**. Use **Storeys visible on map** to inspect the upper-floor step. Change the road width or building type to recalculate on the same drawing.
