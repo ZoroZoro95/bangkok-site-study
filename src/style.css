@@ -26,8 +26,9 @@ h1 { font-size: 1.14rem; letter-spacing: -.035em; }
 .guide-trigger { background: var(--surface); color: var(--accent); }
 .guide-dialog { width: min(880px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 16px; border: 1px solid var(--line); border-radius: 12px; color: inherit; background: var(--surface); }
 .guide-dialog::backdrop { background: #18272499; }
-.guide-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.guide-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 5px; }
 .guide-header h2 { margin: 0; }
+.guide-hint { margin-bottom: 10px; font-size: .85rem; color: var(--muted); }
 .guide-dialog video { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 68dvh; border-radius: 6px; background: #142c27; }
 .guide-dialog details { margin-top: 12px; }
 .guide-dialog ol { margin: 7px 0 0; padding-left: 21px; color: var(--muted); font-size: .86rem; line-height: 1.55; }
