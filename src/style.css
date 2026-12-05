@@ -44,11 +44,18 @@ label select,label input { width: 100%; border: 1px solid #cbd7ce; border-radius
 .road-picker label { margin-bottom: 6px; }
 .road-picker button { margin: 0 0 5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--accent); font-size: .8rem; font-weight: 650; }
 .road-picker button[aria-pressed=true] { color: #56377e; border-color: #7250a3; }
+.frontage-controls { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+.frontage-controls button { padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--accent); font-size: .78rem; font-weight: 650; }
+.frontage-controls button[aria-pressed=true] { border-color: #d85b2d; color: #823417; }
+.frontage-controls button:disabled { opacity: .55; cursor: default; }
 .site-metrics { border-block: 1px solid var(--line); padding: 10px 0; margin: 17px 0; }
 .site-metrics div, .rules dl div { display:flex; justify-content: space-between; gap: 7px; padding: 5px 0; font-size: .85rem; }
 .site-metrics dd,.rules dd { text-align: right; font-weight: 650; }
 summary { color: var(--accent); font-size: .9rem; font-weight: 650; }
 .scope p { font-size: .84rem; color: var(--muted); line-height: 1.5; margin-top: 8px; }
+.survey-controls { margin-bottom: 12px; }
+.survey-controls label { margin-top: 8px; }
+.survey-controls input { padding: 6px; font-size: .76rem; }
 .scene,.map-shell,.map { width: 100%; height: 100%; position: relative; min-height: 0; }
 .map { background: #e5ece6; }
 .map-message { position: absolute; inset: 18px auto auto 18px; background: #fff; padding: 10px 13px; max-width: 80%; border-radius: 6px; }
@@ -59,6 +66,7 @@ summary { color: var(--accent); font-size: .9rem; font-weight: 650; }
 .map-key i { width: 10px; height: 10px; border-radius: 2px; }
 .key-plot { background: #075b57; }.key-road { background: #d85b2d; }.key-concept { background: #219b85; }.key-envelope { background: #477f93; }
 .key-planting { background: #79ac4a; }
+.key-survey { background: #416ca7; }
 .map-tools button,.map-orbit summary,.views button { border: 1px solid var(--line); border-radius: 6px; background: white; color: #173f36; padding: 7px 8px; font-size: .82rem; font-weight: 650; }
  
 .map-tools button:disabled { cursor: default; opacity: 0.55; }

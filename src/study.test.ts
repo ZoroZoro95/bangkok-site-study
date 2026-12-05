@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { polygon, project, read, streetFacingBearing, unproject, type Point } from './geometry';
 import { frontageSetback, openRequirement } from './rules';
-import { analyzePlot, evaluate } from './study';
+import { analyzePlot, evaluate, evaluateFrontages } from './study';
 
 const siLomTestPlot: Point[] = [
   [100.525455, 13.726000], [100.525361, 13.726345],
@@ -91,6 +91,36 @@ describe('Si Lom feasibility engine', () => {
     const narrow = evaluate(rectangle, 0, 4, 'office');
     expect(read(narrow.limits!.envelope[0].shape).getArea()).toBeLessThan(read(wide.limits!.envelope[0].shape).getArea());
     expect(read(polygon(rectangle)).getArea()).toBe(600);
+  });
+
+  it('combines two frontage setbacks and enforces the narrower road plane', () => {
+    const frontages = [{ edge: 0, width: 12 }, { edge: 1, width: 2 }];
+    const study = evaluateFrontages(rectangle, frontages, 'office');
+    expect(study.issue).toBeUndefined();
+    expect(study.limits?.frontages.map(frontage => frontage.setback)).toEqual([1.2, 5]);
+    const bands = study.limits!.envelope;
+    expect(read(bands[0].shape).getArea()).toBeCloseTo(23 * 16.8);
+    const highest = bands.at(-1)!;
+    expect(highest.top).toBe(15);
+    expect(Math.max(...read(highest.shape).getCoordinates().map(point => point.x))).toBeCloseTo(24.5);
+    expect(study.concepts.length).toBeGreaterThan(0);
+    expect(study.concepts[0].checks.some(check => check.label === 'Multiple frontages' && check.status === 'verify')).toBe(true);
+  });
+
+  it('reports the highest band left by opposing road planes', () => {
+    const narrowLot: Point[] = [[0, 0], [10.5, 0], [10.5, 20], [0, 20]];
+    const study = evaluateFrontages(narrowLot, [{ edge: 1, width: 2 }, { edge: 3, width: 2 }], 'office');
+    expect(study.issue).toBeUndefined();
+    expect(study.limits?.envelope.at(-1)?.top).toBe(14.25);
+    expect(study.limits?.height).toBe(14.25);
+  });
+
+  it('reports a missing width on the second frontage and tests the requested storey count', () => {
+    expect(evaluateFrontages(rectangle, [{ edge: 0, width: 12 }, { edge: 1, width: NaN }], 'office').issue).toContain('Edge 2');
+    const requested = evaluateFrontages(rectangle, [{ edge: 0, width: 12 }], 'office', 3);
+    expect(requested.concepts.length).toBeGreaterThan(0);
+    expect(requested.concepts.every(concept => concept.floors.length === 3)).toBe(true);
+    expect(evaluateFrontages(rectangle, [{ edge: 0, width: 12 }], 'office', 5).issue).toContain('storeys');
   });
 
   it('tries another footprint ratio on a small lot and reports the clearance limit on a narrower one', () => {

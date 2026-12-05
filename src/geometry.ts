@@ -96,9 +96,9 @@ export function validPlot(vertices: Point[]) {
   }) && IsValidOp.isValid(read(polygon(vertices)));
 }
 
-export function privateClearance(plot: Shape, vertices: Point[], frontage: number, distance: number) {
+export function privateClearance(plot: Shape, vertices: Point[], frontages: ReadonlySet<number>, distance: number) {
   return vertices.reduce((shape, a, index) => {
-    if (index === frontage || shape.isEmpty()) return shape;
+    if (frontages.has(index) || shape.isEmpty()) return shape;
     const b = vertices[(index + 1) % vertices.length];
     const boundary = reader.read({ type: 'LineString', coordinates: [a, b] });
     return Overlay.difference(shape, BufferOp.bufferOp(boundary, distance, 16)) as Shape;

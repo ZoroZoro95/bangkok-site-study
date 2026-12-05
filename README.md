@@ -14,6 +14,10 @@ Open **Guide** in the header for a short, captioned walkthrough of the main cont
 
 The other supported uses are small offices, small retail, and apartments over ground-floor retail.
 
+For a corner plot, use **Add another road** and set the edge, road and width for each frontage. The model intersects the setbacks and height planes for all selected roads. The concept checklist calls for review of the governing road and any junction cutback. Use **Target storeys** to test a specific count. The drawing, road settings and building type are saved in the current browser.
+
+Under **Survey boundaries**, you can import a WGS84 GeoJSON parcel polygon or a FeatureCollection with a parcel and public road polygons whose `kind` is `right-of-way`. The overlays help you review road overlap and stay in the current browser with the drawing. **Use surveyed parcel outline** replaces the drawing when the imported parcel is a supported simple polygon in the study window.
+
 ## Run locally
 
 Requires Node.js 22.12+ and npm. The app runs entirely in the browser.
@@ -53,7 +57,7 @@ The bundled map includes real streets, road names, and building footprints from 
 
 ## Study limits
 
-- One straight public frontage and level ground at road elevation. Corner lots, additional public frontages, and unusually wide-road exceptions need separate review.
+- Straight public frontages and level ground at road elevation. Multiple road planes are applied together as a conservative scenario. Verify the governing road, junction cutbacks and any unusually wide-road exceptions against the survey and ordinance.
 - One above-ground building up to 15 m and 1,000 m². These are model limits. FAR bonuses, high-rise controls, fire access, parking, easements, title boundaries, and site-specific overlays are outside this calculation.
 - The supported map window is a small study region and uses the พ.5-6 assumptions. Official parcel-level zoning confirmation is necessary for new sites.
 - Retail and mixed-use concepts flag the rear walkway under BMA §52(7) for design verification. The mixed-use model places retail on the ground floor and housing above.

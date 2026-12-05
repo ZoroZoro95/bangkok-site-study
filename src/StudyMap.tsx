@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import maplibre, { type GeoJSONSource, type Map as MapLibreMap } from 'maplibre-gl';
 import { MaplibreTerradrawControl } from '@watergis/maplibre-gl-terradraw';
-import { TerraDrawPolygonMode, ValidateNotSelfIntersecting } from 'terra-draw';
+import { TerraDrawPolygonMode, ValidateNotSelfIntersecting, type TerraDraw } from 'terra-draw';
 import type { Feature, FeatureCollection, Geometry, Polygon } from 'geojson';
-import { streetFacingBearing, toMap, unproject, type Point, type Surface } from './geometry';
+import { polygon, streetFacingBearing, toMap, unproject, type Point, type Surface } from './geometry';
 import { enableHoldOrbit } from './holdOrbit';
 import { addRoadLabels } from './mapRoadLabels';
 import { contextStyle } from './context';
 import { siteCenter } from './site';
 import type { RoadOverlap } from './roadOverlap';
 import type { Band } from './study';
+import type { Survey } from './survey';
 
 const maxTilt = 82;
 const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -17,15 +18,21 @@ const empty: FeatureCollection = { type: 'FeatureCollection', features: [] };
 interface Props {
   ring: Point[];
   frontage: number;
+  frontageEdges: ReadonlySet<number>;
   bands: Band[];
   isEnvelope: boolean;
   planting: Surface | null;
-  roadCheck: RoadOverlap | null;
+  roadChecks: RoadOverlap[];
+  activeRoadIndex: number;
+  survey: Survey | null;
+  surveyOverlap: Surface | null;
+  replacementPlot: Point[] | null;
   pickingRoad: boolean;
   onRoadChoice: (road: number) => void;
   onCancelRoadChoice: () => void;
   onDrawingConflict: (blocked: boolean) => void;
-  onPlot: (ring: Point[]) => void;
+  onPlot: (ring: Point[], replaced?: boolean) => void;
+  onReplacement: (ring: Point[] | null) => void;
   onFrontage: (edge: number) => void;
 }
 
@@ -33,11 +40,23 @@ function setData(map: MapLibreMap, id: string, features: Feature[]) {
   map.getSource<GeoJSONSource>(id)?.setData({ type: 'FeatureCollection', features });
 }
 
+function addPlot(draw: TerraDraw, ring: Point[]) {
+  const [result] = draw.addFeatures([{ type: 'Feature', geometry: polygon(ring), properties: { mode: 'polygon' } }]);
+  return result?.valid ? result.id : undefined;
+}
+
+function keepPlot(draw: TerraDraw, id: string | number) {
+  const others = draw.getSnapshot().flatMap(feature => feature.id !== undefined && feature.id !== id &&
+    feature.properties.mode === 'polygon' ? [feature.id] : []);
+  if (others.length) draw.removeFeatures(others);
+}
+
 export default function StudyMap(props: Props) {
   const container = useRef<HTMLDivElement>(null);
   const viewMenu = useRef<HTMLDetailsElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const controlRef = useRef<MaplibreTerradrawControl | null>(null);
+  const activePlotId = useRef<string | number | undefined>(undefined);
   const latest = useRef(props);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
@@ -114,6 +133,11 @@ export default function StudyMap(props: Props) {
 
     map.on('load', () => {
       removeRoadLabels = addRoadLabels(map);
+      map.addSource('survey-boundaries', { type: 'geojson', data: empty });
+      map.addLayer({ id: 'survey-fill', source: 'survey-boundaries', type: 'fill',
+        paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['get', 'opacity'] } });
+      map.addLayer({ id: 'survey-outline', source: 'survey-boundaries', type: 'line',
+        paint: { 'line-color': ['get', 'color'], 'line-width': 2.5 } });
       map.addSource('study-planting', { type: 'geojson', data: empty });
       map.addLayer({
         id: 'study-planting', source: 'study-planting', type: 'fill',
@@ -151,7 +175,7 @@ export default function StudyMap(props: Props) {
       map.addLayer({
         id: 'frontage-line', source: 'study-edges', type: 'line',
         filter: ['==', ['get', 'front'], true],
-        paint: { 'line-color': '#d85b2d', 'line-width': 6 },
+        paint: { 'line-color': '#d85b2d', 'line-width': ['case', ['get', 'active'], 6, 4] },
       });
       map.addLayer({ id: 'edge-target', source: 'study-edges', type: 'line', paint: { 'line-width': 12, 'line-opacity': 0 } });
       map.addControl(drawControl, 'top-left');
@@ -163,29 +187,30 @@ export default function StudyMap(props: Props) {
         if (mode !== 'polygon') setDrawingConflict(false);
         if (mode === 'polygon' || mode === 'select') latest.current.onCancelRoadChoice();
       });
-      let activeId: string | number | undefined;
-      const sync = () => {
+      if (draw && latest.current.ring.length) {
+        drawControl.resetActiveMode();
+        activePlotId.current = addPlot(draw, latest.current.ring);
+      }
+      const sync = (replaced = false) => {
         const polygons = draw?.getSnapshot().filter(feature =>
           feature.geometry.type === 'Polygon' && feature.properties.mode === 'polygon',
         ) ?? [];
         if (crossingRejected && !polygons.some(feature => feature.properties.currentlyDrawing)) setDrawingConflict(false);
         const finished = polygons.filter(feature => !feature.properties.currentlyDrawing);
-        const feature = finished.find(item => item.id === activeId) ?? finished.at(-1);
+        const feature = finished.find(item => item.id === activePlotId.current) ?? finished.at(-1);
         const shape = feature?.geometry as Polygon | undefined;
-        latest.current.onPlot(shape?.coordinates[0].slice(0, -1).map(([lng, lat]) => [lng, lat]) ?? []);
+        latest.current.onPlot(shape?.coordinates[0].slice(0, -1).map(([lng, lat]) => [lng, lat]) ?? [], replaced);
       };
       draw?.on('change', () => {
         cancelAnimationFrame(animation);
-        animation = requestAnimationFrame(sync);
+        animation = requestAnimationFrame(() => sync());
       });
       draw?.on('finish', (id) => {
         if (draw.getSnapshot().some(feature => feature.id === id && feature.geometry.type === 'Polygon' && feature.properties.mode === 'polygon')) {
-          activeId = id;
-          const others = draw.getSnapshot().filter(feature =>
-            feature.id !== undefined && feature.id !== id && feature.properties.mode === 'polygon'
-          ).flatMap(feature => feature.id === undefined ? [] : [feature.id]);
-          if (others.length) draw.removeFeatures(others);
-          sync();
+          const replaced = id !== activePlotId.current;
+          activePlotId.current = id;
+          keepPlot(draw, id);
+          sync(replaced);
         }
       });
       map.on('click', 'edge-target', event => {
@@ -197,7 +222,7 @@ export default function StudyMap(props: Props) {
         if (!latest.current.pickingRoad) return;
         let closest: number | undefined;
         let bestDistance = 9;
-        for (const option of latest.current.roadCheck?.options ?? []) {
+        for (const option of latest.current.roadChecks[latest.current.activeRoadIndex]?.options ?? []) {
           const line = option.line.map(point => map.project(unproject(point)));
           for (let i = 1; i < line.length; i++) {
             const a = line[i - 1], b = line[i];
@@ -231,27 +256,59 @@ export default function StudyMap(props: Props) {
   }, []);
 
   useEffect(() => {
+    if (!ready || !props.replacementPlot) return;
+    controlRef.current?.resetActiveMode();
+    const draw = controlRef.current?.getTerraDrawInstance();
+    const id = draw && addPlot(draw, props.replacementPlot);
+    if (!draw || id === undefined) {
+      latest.current.onReplacement(null);
+      return;
+    }
+    activePlotId.current = id;
+    keepPlot(draw, id);
+    latest.current.onReplacement(props.replacementPlot);
+  }, [ready, props.replacementPlot]);
+
+  useEffect(() => {
+    if (!mapRef.current || !ready) return;
+    const features: Feature[] = (props.survey?.roads ?? []).map(geometry => ({
+      type: 'Feature', geometry, properties: { color: '#416ca7', opacity: 0.18 },
+    }));
+    if (props.survey?.parcel) features.push({
+      type: 'Feature', geometry: props.survey.parcel, properties: { color: '#416ca7', opacity: 0.06 },
+    });
+    if (props.surveyOverlap) features.push({
+      type: 'Feature', geometry: toMap(props.surveyOverlap), properties: { color: '#b9342b', opacity: 0.62 },
+    });
+    setData(mapRef.current, 'survey-boundaries', features);
+  }, [ready, props.survey, props.surveyOverlap]);
+
+  useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
     setData(map, 'study-edges', props.ring.map((point, index): Feature => ({
       type: 'Feature',
       geometry: { type: 'LineString', coordinates: [point, props.ring[(index + 1) % props.ring.length]] },
-      properties: { index, front: index === props.frontage },
+      properties: { index, front: props.frontageEdges.has(index), active: index === props.frontage },
     })));
     const roadFeatures: Feature[] = [];
-    if (props.roadCheck?.corridor) roadFeatures.push({
-      type: 'Feature', geometry: toMap(props.roadCheck.corridor), properties: { color: '#aa690d', opacity: 0.2 },
-    });
-    if (props.roadCheck?.overlap && (props.roadCheck.area >= 2 || props.roadCheck.crosses)) roadFeatures.push({
-      type: 'Feature', geometry: toMap(props.roadCheck.overlap), properties: { color: '#b9342b', opacity: 0.6 },
-    });
+    for (const check of props.roadChecks) {
+      if (check.corridor) roadFeatures.push({
+        type: 'Feature', geometry: toMap(check.corridor), properties: { color: '#aa690d', opacity: 0.2 },
+      });
+      if (check.overlap && (check.area >= 2 || check.crosses)) roadFeatures.push({
+        type: 'Feature', geometry: toMap(check.overlap), properties: { color: '#b9342b', opacity: 0.6 },
+      });
+    }
     setData(map, 'road-review', roadFeatures);
-    const selected = props.roadCheck?.selected;
-    const options = props.pickingRoad ? props.roadCheck?.options ?? [] : selected ? [selected] : [];
-    setData(map, 'road-choices', options.map((option): Feature => ({
-      type: 'Feature', geometry: { type: 'LineString', coordinates: option.line.map(unproject) },
-      properties: { selected: option.id === selected?.id },
-    })));
+    setData(map, 'road-choices', props.roadChecks.flatMap((check, index) => {
+      const selected = check.selected;
+      const options = props.pickingRoad && index === props.activeRoadIndex ? check.options : selected ? [selected] : [];
+      return options.map((option): Feature => ({
+        type: 'Feature', geometry: { type: 'LineString', coordinates: option.line.map(unproject) },
+        properties: { selected: option.id === selected?.id },
+      }));
+    }));
     setData(map, 'study-planting', props.planting ? [{
       type: 'Feature', geometry: toMap(props.planting), properties: {},
     }] : []);
@@ -263,7 +320,7 @@ export default function StudyMap(props: Props) {
         color: props.isEnvelope ? '#477f93' : index % 2 === 0 ? '#086c61' : '#219b85',
       },
     })));
-  }, [ready, props.ring, props.frontage, props.bands, props.isEnvelope, props.planting, props.roadCheck, props.pickingRoad]);
+  }, [ready, props.ring, props.frontage, props.frontageEdges, props.bands, props.isEnvelope, props.planting, props.roadChecks, props.activeRoadIndex, props.pickingRoad]);
 
   useEffect(() => {
     if (props.pickingRoad) controlRef.current?.resetActiveMode();
